@@ -1042,6 +1042,8 @@
 
         }
 
+            .btn[disabled]{opacity:.6;pointer-events:none}
+        .btn .spin{animation:loadingSpin 1s linear infinite}
     </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -1137,22 +1139,14 @@
 
         <div class="actions">
 
-            <a
-                href="index.html"
-                class="btn btn-primary"
-                id="retryBtn"
-            >
-                <i class="fa-solid fa-rotate-left"></i>
-                تلاش مجدد
-            </a>
+            <button type="button" class="btn btn-primary hidden" id="reloadBtn">
+                <i class="fa-solid fa-rotate-right"></i>
+                <span>بارگذاری مجدد</span>
+            </button>
 
-            <a
-                href="index.html"
-                class="btn btn-outline"
-                id="homeBtn"
-            >
-                <i class="fa-solid fa-house"></i>
-                صفحه اصلی
+            <a href="index.html" class="btn btn-primary hidden" id="enterBtn">
+                <i class="fa-solid fa-arrow-left"></i>
+                ورود به سایت
             </a>
 
         </div>
@@ -1202,734 +1196,151 @@
 
     <script src="net.js"></script>
 
-
     <script>
+        const $ = id => document.getElementById(id);
 
-        /* =========================================================
-           ELEMENTS
-        ========================================================= */
+        const statusCard = $('statusCard');
+        const statusIcon = $('statusIcon');
+        const statusIconInner = statusIcon.querySelector('i');
+        const statusTitle = $('statusTitle');
+        const statusDesc = $('statusDesc');
+        const statusLineText = $('statusLineText');
+        const statusDot = document.querySelector('.status-dot');
+        const reloadBtn = $('reloadBtn');
+        const enterBtn = $('enterBtn');
+        const versionBadge = $('versionBadge');
+        const toast = $('toast');
 
-        const statusCard =
-            document.getElementById('statusCard');
-
-        const statusIcon =
-            document.getElementById('statusIcon');
-
-        const statusIconInner =
-            statusIcon.querySelector('i');
-
-        const statusTitle =
-            document.getElementById('statusTitle');
-
-        const statusDesc =
-            document.getElementById('statusDesc');
-
-        const statusLineText =
-            document.getElementById('statusLineText');
-
-        const statusDot =
-            document.querySelector('.status-dot');
-
-        const retryBtn =
-            document.getElementById('retryBtn');
-
-        const countdownBox =
-            document.getElementById('countdownBox');
-
-        const countdownTimer =
-            document.getElementById('countdownTimer');
-
-        const versionBadge =
-            document.getElementById('versionBadge');
-
-        const toast =
-            document.getElementById('toast');
-
-
-        /* =========================================================
-           STATE
-        ========================================================= */
-
-        let currentStatus = null;
-
-        let redirectTimer = null;
-        let countdownInterval = null;
-
-        let lastRenderTime = 0;
-
-
-        /* =========================================================
-           HELPERS
-        ========================================================= */
-
-        function getSiteStatus() {
-
-            if (
-                typeof SITE_STATUS !== 'undefined' &&
-                SITE_STATUS
-            ) {
-                return SITE_STATUS;
+        const MESSAGES = {
+            checking: {
+                icon: 'fa-circle-notch', color: '#d4a54a',
+                title: 'در حال بررسی...',
+                desc: 'لطفاً چند لحظه صبر کنید',
+                line: 'در حال بررسی وضعیت سرویس'
+            },
+            offline: {
+                icon: 'fa-plug-circle-xmark', color: '#e74c3c',
+                title: 'شما آفلاین هستید',
+                desc: 'اتصال اینترنت شما قطع است. اتصال را بررسی کنید و دوباره امتحان کنید.',
+                line: 'اینترنت شما قطع است'
+            },
+            maintenance: {
+                icon: 'fa-screwdriver-wrench', color: '#ff9800',
+                title: 'در حال بروزرسانی',
+                desc: 'داریم BlockForge رو بهتر و پایدارتر می‌کنیم.',
+                line: 'سرویس موقتاً در دست تعمیر است'
+            },
+            online: {
+                icon: 'fa-circle-check', color: '#2ecc71',
+                title: 'سایت در دسترس است',
+                desc: 'همه چیز آماده است؛ می‌تونی وارد سایت بشی.',
+                line: 'سرویس آنلاین است'
             }
+        };
 
-            return null;
-        }
-
-
-        function getStatusMessage(status) {
-
-            const site = getSiteStatus();
-
-            if (
-                site &&
-                site.messages &&
-                site.messages[status]
-            ) {
-                return site.messages[status];
-            }
-
-
-            const defaults = {
-maintenance: {
-                    icon: 'fa-screwdriver-wrench',
-                    title: 'در حال بروزرسانی',
-                    desc: 'داریم BlockForge رو بهتر و پایدارتر می‌کنیم.',
-                    color: '#ff9800',
-                    line: 'سرویس موقتاً در دست تعمیر است'
-                },
-            };
-
-
-            return defaults[status] || defaults.maintenance;
-        }
-
-
-        /* =========================================================
-           DETECT STATUS
-        ========================================================= */
-
-        function detectStatus() {
-            // وضعیت صفحه فقط از تنظیمات مدیر خوانده می‌شود؛
-            // navigator.onLine در بعضی مرورگرها/شبکه‌ها false کاذب می‌دهد.
-            const site = getSiteStatus();
-            if (site && site.status && site.status !== 'offline') return site.status;
-            return 'online';
-            return 'online';
-        }
-
-
-        /* =========================================================
-           CLEAR REDIRECT
-        ========================================================= */
-
-        function clearRedirectTimers() {
-
-            if (redirectTimer) {
-                clearTimeout(redirectTimer);
-                redirectTimer = null;
-            }
-
-            if (countdownInterval) {
-                clearInterval(countdownInterval);
-                countdownInterval = null;
-            }
-
-            countdownBox.classList.add('hidden');
-        }
-
-
-        /* =========================================================
-           TOAST
-        ========================================================= */
+        let current = null;
+        let busy = false;
+        let toastTimer = null;
 
         function showToast(message) {
-
             toast.textContent = message;
-
             toast.classList.add('show');
-
-            setTimeout(() => {
-                toast.classList.remove('show');
-            }, 2500);
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
         }
-
-
-        /* =========================================================
-           UPDATE VERSION
-        ========================================================= */
-
-        function updateVersion() {
-
-            const site = getSiteStatus();
-
-            if (
-                site &&
-                site.version
-            ) {
-
-                const update =
-                    site.lastUpdate
-                    ? ' | ' + site.lastUpdate
-                    : '';
-
-                versionBadge.textContent =
-                    'v' + site.version + update;
-
-            }
-
-        }
-
-
-        /* =========================================================
-           UPDATE ICON
-        ========================================================= */
-
-        function updateIcon(message) {
-
-            statusIcon.style.setProperty(
-                '--status-color',
-                message.color
-            );
-
-            statusCard.style.setProperty(
-                '--status-color',
-                message.color
-            );
-
-
-            statusIcon.classList.remove('loading');
-
-
-            statusIconInner.className =
-                'fa-solid ' + message.icon;
-
-
-            if (
-                message.icon === 'fa-circle-notch' ||
-                message.icon === 'fa-spinner'
-            ) {
-                statusIcon.classList.add('loading');
-            }
-
-
-            statusIcon.animate(
-                [
-                    {
-                        transform: 'scale(.8) rotate(-8deg)',
-                        opacity: .3
-                    },
-
-                    {
-                        transform: 'scale(1.08) rotate(2deg)',
-                        opacity: 1
-                    },
-
-                    {
-                        transform: 'scale(1) rotate(0)',
-                        opacity: 1
-                    }
-                ],
-                {
-                    duration: 500,
-                    easing: 'cubic-bezier(.2,.8,.2,1)'
-                }
-            );
-
-        }
-
-
-        /* =========================================================
-           SHOW STATUS
-        ========================================================= */
-
-        function showStatus(status, force = false) {
-
-            const now = Date.now();
-
-            /*
-             * جلوگیری از رندرهای خیلی سریع پشت سر هم
-             */
-
-            if (
-                !force &&
-                now - lastRenderTime < 150
-            ) {
-                return;
-            }
-
-            lastRenderTime = now;
-
-
-            /*
-             * اگر وضعیت تغییر نکرده،
-             * لازم نیست همه چیز دوباره ساخته شود.
-             */
-
-            if (
-                status === currentStatus &&
-                !force
-            ) {
-
-                updateVersion();
-
-                return;
-            }
-
-
-            currentStatus = status;
-
-            if (status !== 'error' && status !== 'maintenance') {
-                stopAutoCheck();
-            }
-
-
-            /*
-             * توقف Redirect قبلی
-             */
-
-            clearRedirectTimers();
-
-
-            const message =
-                getStatusMessage(status);
-
-
-            /* Icon */
-
-            updateIcon(message);
-
-
-            /* Text */
-
-            statusTitle.textContent =
-                message.title;
-
-            statusDesc.textContent =
-                message.desc;
-
-            statusLineText.textContent =
-                message.line ||
-                'وضعیت سرویس';
-
-
-            /* Color */
-
-            statusCard.style.setProperty(
-                '--status-color',
-                message.color
-            );
-
-            statusDot.style.background =
-                message.color;
-
-            statusDot.style.boxShadow =
-                '0 0 0 4px ' +
-                hexToRgba(message.color, .10);
-
-
-            /* Version */
-
-            updateVersion();
-
-
-            /*
-             * Retry button
-             */
-
-            if (status === 'error' || status === 'maintenance') {
-
-                /*
-                 * دکمه‌ی دستی حذف شد: صفحه خودش بدون رفرش
-                 * هر چند ثانیه وضعیت سرور را چک می‌کند.
-                 */
-                retryBtn.classList.add('hidden');
-                retryBtn.onclick = null;
-
-                startAutoCheck();
-
-            }
-
-            else {
-
-                retryBtn.classList.remove('hidden');
-
-                retryBtn.innerHTML =
-                    '<i class="fa-solid fa-arrow-left"></i> ورود به سایت';
-
-                retryBtn.onclick = null;
-
-            }
-
-
-            /*
-             * Redirect
-             */
-
-            if (status === 'online') {
-
-                const site =
-                    getSiteStatus();
-
-
-                const redirectEnabled =
-                    site &&
-                    typeof site.redirectToMain !== 'undefined'
-                        ? site.redirectToMain
-                        : true;
-
-
-                const redirectDelay =
-                    site &&
-                    typeof site.redirectDelay === 'number'
-                        ? site.redirectDelay
-                        : 3000;
-
-
-                const showCountdown =
-                    site &&
-                    typeof site.countdown !== 'undefined'
-                        ? site.countdown
-                        : true;
-
-
-                if (redirectEnabled) {
-
-                    startRedirect(
-                        redirectDelay,
-                        showCountdown
-                    );
-
-                }
-
-            }
-
-        }
-
-
-        /* =========================================================
-           REDIRECT
-        ========================================================= */
-
-        function startRedirect(
-            delay,
-            showCountdown
-        ) {
-
-            clearRedirectTimers();
-
-
-            if (!showCountdown) {
-
-                redirectTimer = setTimeout(
-                    () => {
-
-                        window.location.href =
-                            'index.html';
-
-                    },
-                    delay
-                );
-
-                return;
-            }
-
-
-            countdownBox.classList.remove(
-                'hidden'
-            );
-
-
-            let seconds =
-                Math.max(
-                    1,
-                    Math.ceil(delay / 1000)
-                );
-
-
-            countdownTimer.textContent =
-                seconds;
-
-
-            countdownInterval =
-                setInterval(() => {
-
-                    seconds--;
-
-                    if (seconds <= 0) {
-
-                        clearInterval(
-                            countdownInterval
-                        );
-
-                        countdownInterval =
-                            null;
-
-                        countdownTimer.textContent =
-                            '✓';
-
-
-                        setTimeout(() => {
-
-                            window.location.href =
-                                'index.html';
-
-                        }, 250);
-
-                        return;
-                    }
-
-
-                    countdownTimer.classList.remove(
-                        'tick'
-                    );
-
-                    /*
-                     * force reflow برای اجرای مجدد
-                     * انیمیشن
-                     */
-
-                    void countdownTimer.offsetWidth;
-
-
-                    countdownTimer.classList.add(
-                        'tick'
-                    );
-
-
-                    countdownTimer.textContent =
-                        seconds;
-
-                }, 1000);
-
-            }
-
-
-        /* =========================================================
-           HEX → RGBA
-        ========================================================= */
 
         function hexToRgba(hex, alpha) {
-
-            if (!hex) {
-                return `rgba(212,165,74,${alpha})`;
-            }
-
-
-            let clean =
-                hex.replace('#', '');
-
-
-            if (clean.length === 3) {
-
-                clean =
-                    clean
-                        .split('')
-                        .map(x => x + x)
-                        .join('');
-
-            }
-
-
-            const r =
-                parseInt(
-                    clean.substring(0,2),
-                    16
-                );
-
-            const g =
-                parseInt(
-                    clean.substring(2,4),
-                    16
-                );
-
-            const b =
-                parseInt(
-                    clean.substring(4,6),
-                    16
-                );
-
-
-            if (
-                Number.isNaN(r) ||
-                Number.isNaN(g) ||
-                Number.isNaN(b)
-            ) {
-                return `rgba(212,165,74,${alpha})`;
-            }
-
-
+            let c = (hex || '').replace('#', '');
+            if (c.length === 3) c = c.split('').map(x => x + x).join('');
+            const r = parseInt(c.substring(0, 2), 16);
+            const g = parseInt(c.substring(2, 4), 16);
+            const b = parseInt(c.substring(4, 6), 16);
+            if ([r, g, b].some(Number.isNaN)) return `rgba(212,165,74,${alpha})`;
             return `rgba(${r},${g},${b},${alpha})`;
         }
 
-
-        /* =========================================================
-           RETRY BUTTON DEFAULT
-        ========================================================= */
-
-        retryBtn.addEventListener(
-            'click',
-            function(e) {
-
-                /*
-                 * برای حالت online
-                 * لینک مستقیم کار کند.
-                 */
-
-            }
-        );
-
-
-        /* =========================================================
-           ONLINE / OFFLINE EVENTS
-        ========================================================= */
-
-        window.addEventListener(
-            'online',
-            () => {
-
-                showToast(
-                    'اتصال اینترنت برقرار شد ✓'
-                );
-
-                showStatus(
-                    detectStatus(),
-                    true
-                );
-
-            }
-        );
-
-
-        // قطع و وصل موقت شبکه نباید صفحه وضعیت را قفل کند.
-        // وضعیت آفلاین در این صفحه نمایش داده نمی‌شود.
-
-
-        /* =========================================================
-           PERIODIC CHECK
-        ========================================================= */
-
-        setInterval(() => {
-
-            const newStatus =
-                detectStatus();
-
-
-            if (
-                newStatus !== currentStatus
-            ) {
-
-                showStatus(
-                    newStatus,
-                    true
-                );
-
-            }
-
-        }, 5000);
-
-
-        /* =========================================================
-           AUTO CHECK (بدون رفرش)
-           وقتی سایت در حال بروزرسانی است، هر چند ثانیه
-           وضعیت را از net.js تازه می‌خواند و وقتی سرور
-           فعال شد، خودکار وارد سایت می‌شود.
-        ========================================================= */
-
-        const AUTO_CHECK_MS = 5000;
-        let autoCheckTimer = null;
-        let autoCheckBusy = false;
-        let autoCheckTries = 0;
-
-        function startAutoCheck() {
-            if (autoCheckTimer) return;
-            autoCheckTries = 0;
-            setWaitingText();
-            autoCheckTimer = setInterval(runAutoCheck, AUTO_CHECK_MS);
-        }
-
-        function stopAutoCheck() {
-            if (autoCheckTimer) {
-                clearInterval(autoCheckTimer);
-                autoCheckTimer = null;
+        function updateVersion() {
+            const site = window.SITE_STATUS;
+            if (site && site.version) {
+                versionBadge.textContent =
+                    'v' + site.version + (site.lastUpdate ? ' | ' + site.lastUpdate : '');
             }
         }
 
-        function setWaitingText() {
-            if (!statusLineText) return;
-            statusLineText.textContent =
-                'در انتظار فعال شدن سرور… خودکار بررسی می‌شود';
+        function show(state) {
+            const msg = Object.assign({}, MESSAGES[state] || MESSAGES.maintenance);
+
+            // متن سفارشی بروزرسانی از Firebase (اختیاری)
+            const site = window.SITE_STATUS;
+            if (state === 'maintenance' && site) {
+                if (site.title) msg.title = site.title;
+                if (site.desc) msg.desc = site.desc;
+            }
+
+            if (state !== current) {
+                statusIcon.animate([
+                    { transform: 'scale(.8) rotate(-8deg)', opacity: .3 },
+                    { transform: 'scale(1.08) rotate(2deg)', opacity: 1 },
+                    { transform: 'scale(1) rotate(0)', opacity: 1 }
+                ], { duration: 500, easing: 'cubic-bezier(.2,.8,.2,1)' });
+            }
+            current = state;
+
+            statusIcon.style.setProperty('--status-color', msg.color);
+            statusCard.style.setProperty('--status-color', msg.color);
+            statusDot.style.background = msg.color;
+            statusDot.style.boxShadow = '0 0 0 4px ' + hexToRgba(msg.color, .10);
+
+            statusIconInner.className = 'fa-solid ' + msg.icon;
+            statusIcon.classList.toggle('loading', msg.icon === 'fa-circle-notch');
+
+            statusTitle.textContent = msg.title;
+            statusDesc.textContent = msg.desc;
+            statusLineText.textContent = msg.line;
+
+            // آفلاین / بروزرسانی → فقط دکمه «بارگذاری مجدد» (بدون صفحه اصلی)
+            reloadBtn.classList.toggle('hidden', state !== 'offline' && state !== 'maintenance');
+            enterBtn.classList.toggle('hidden', state !== 'online');
+
+            updateVersion();
         }
 
-        async function runAutoCheck() {
-            if (autoCheckBusy) return;
-            autoCheckBusy = true;
-            autoCheckTries++;
+        async function runCheck(manual) {
+            if (busy) return;
+            busy = true;
 
-            try {
-                const res = await fetch(
-                    'net.js?t=' + Date.now(),
-                    { cache: 'no-store' }
-                );
+            const icon = reloadBtn.querySelector('i');
+            reloadBtn.disabled = true;
+            icon.classList.add('spin');
 
-                if (!res.ok) throw new Error('bad response');
+            let result = { state: 'offline' };
+            try { result = await BFNet.check(); } catch (e) {}
 
-                const text = await res.text();
-                const m = text.match(/status\s*:\s*["']([a-z]+)["']/i);
-                const remoteStatus = m ? m[1].toLowerCase() : 'maintenance';
+            icon.classList.remove('spin');
+            reloadBtn.disabled = false;
+            busy = false;
 
-                if (remoteStatus === 'online') {
-                    stopAutoCheck();
+            show(result.state);
 
-                    if (typeof SITE_STATUS !== 'undefined' && SITE_STATUS) {
-                        SITE_STATUS.status = 'online';
-                    }
-
-                    showToast('سرور فعال شد ✓');
-                    showStatus('online', true);
-                    return;
-                }
-
-                setWaitingText();
-            } catch (err) {
-                /* سرور هنوز در دسترس نیست؛ چک بعدی خودکار انجام می‌شود */
-                setWaitingText();
-            } finally {
-                autoCheckBusy = false;
+            if (result.state === 'online' && manual) {
+                showToast('اتصال برقرار است؛ در حال ورود...');
+                setTimeout(() => location.replace('index.html'), 600);
+            } else if (manual && result.state === 'offline') {
+                showToast('هنوز آفلاین هستید');
+            } else if (manual && result.state === 'maintenance') {
+                showToast('هنوز در حال بروزرسانی است');
             }
         }
 
+        reloadBtn.addEventListener('click', () => runCheck(true));
 
-        /* =========================================================
-           INITIALIZE
-        ========================================================= */
+        window.addEventListener('online', () => runCheck(true));
+        window.addEventListener('offline', () => show('offline'));
 
-        currentStatus =
-            detectStatus();
-
-
-        showStatus(
-            currentStatus,
-            true
-        );
-
-
-        /* =========================================================
-           DEBUG
-        ========================================================= */
-
-        console.log(
-            '🌐 BlockForge Network System'
-        );
-
-        console.log(
-            '📡 Status:',
-            currentStatus
-        );
-
-        console.log(
-            '🌍 Online:',
-            navigator.onLine
-        );
-
+        // شروع: اگر از index با ?s=... اومده باشیم همون وضعیت فوری نشون داده میشه، بعد تأیید می‌شود
+        const hint = new URLSearchParams(location.search).get('s');
+        show(hint === 'offline' || hint === 'maintenance' ? hint : 'checking');
+        runCheck(false);
     </script>
 
 <script src="theme.js"></script>
