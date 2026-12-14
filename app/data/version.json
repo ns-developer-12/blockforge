@@ -1,9 +1,9 @@
 
 {
-  "version": "1.3.3",
-  "versionCode": 131,
-  "updateTitle": "BlockForge 1.3.1",
-  "updateMessage": "بهبود رابط کاربری، انیمیشن‌های سه‌بعدی، اصلاح جستجو و افزایش پایداری برنامه.",
+  "version": "1.3.2",
+  "versionCode": 132,
+  "updateTitle": "BlockForge 1.3.2",
+  "updateMessage": "آپدیت بزرگی آمده است ! حسابی سازنده زحمت کشیده است !",
   "forceUpdate": false,
   "apk": "https://uploadkon.ir/uploads/cc8314_26بلاک‌فورج-V1-3-1-build-2026-1304.zip",
   "changelog": [
