@@ -14,6 +14,13 @@
       "description": "وب سایت ما سر بزنید و از ماد های مختلف ماینکرافت بهره مند شوید !",
       "url": "https://ns-developer-12.github.io/blockforge/",
       "button": "ورود به وب سایت ما"
+    },
+   {
+      "enabled": true,
+      "title": چنل روبیکای ناکساریس",
+      "description": "چنل رسمی تیم ما سر بزنید !",
+      "url": "https://rubika.ir/noxarys",
+      "button": "ورود به وب سایت ما"
     }
   ]
 }
