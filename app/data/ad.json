@@ -1,7 +1,19 @@
+
 {
-  "enabled": true,
-  "title": "عنوان تبلیغ",
-  "description": "توضیحات تبلیغ",
-  "url": "https://example.com",
-  "button": "مشاهده"
+  "ads": [
+    {
+      "enabled": true,
+      "title": "به BlockForge خوش آمدید",
+      "description": "ابزارهای کاربردی اندروید را با BlockForge تجربه کنید.",
+      "url": "https://example.com",
+      "button": "مشاهده"
+    },
+    {
+      "enabled": true,
+      "title": "پیشنهاد ویژه",
+      "description": "منتظر امکانات و قابلیت‌های جدید BlockForge باشید.",
+      "url": "https://example.com",
+      "button": "اطلاعات بیشتر"
+    }
+  ]
 }
