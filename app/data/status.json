@@ -1,7 +1,7 @@
 
 {
   "enabled": true,
-  "status": "online",
+  "status": "offline",
   "maintenance": false,
   "message": "سرویس BlockForge فعال است.",
   "maintenance_message": "سرویس موقتاً در حال به‌روزرسانی است. لطفاً کمی بعد تلاش کنید.",
