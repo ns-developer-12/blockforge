@@ -3,17 +3,17 @@
   "ads": [
     {
       "enabled": true,
-      "title": "به BlockForge خوش آمدید",
-      "description": "ابزارهای کاربردی اندروید را با BlockForge تجربه کنید.",
-      "url": "https://example.com",
-      "button": "مشاهده"
+      "title": "چنل تلگرام ما سر بزنید",
+      "description": "اخبار ها ، برنامه ها و پروژه های ما در چنل تلگرام گذاشته میشود !",
+      "url": "https://t.me/ns_developer_12",
+      "button": "عضویت"
     },
     {
       "enabled": true,
-      "title": "پیشنهاد ویژه",
-      "description": "منتظر امکانات و قابلیت‌های جدید BlockForge باشید.",
-      "url": "https://example.com",
-      "button": "اطلاعات بیشتر"
+      "title": "وب سایت ما",
+      "description": "وب سایت ما سر بزنید و از ماد های مختلف ماینکرافت بهره مند شوید !",
+      "url": "https://ns-developer-12.github.io/blockforge/",
+      "button": "ورود به وب سایت ما"
     }
   ]
 }
